@@ -1,0 +1,22 @@
+setup-command: mise install -y && mix local.hex --force && mix local.rebar --force
+build-command: mix deps.get --only prod && mix compile && mix assets.deploy
+env:
+  MIX_ENV: prod
+  FLY_APP_NAME: sorteios-preview
+  PHX_CHECK_ORIGIN: "//*.sprites.app"
+health-path: /
+services:
+  db:
+    preset: postgres
+  web:
+    # PHX_HOST comes from this service's public URL so generated links
+    # (share URL, QR codes) point at the preview instead of example.com.
+    start: >-
+      preview_url=$(sprite-env services get web | jq -r '.service.public_url // empty');
+      if [ -n "$preview_url" ]; then export PHX_HOST="${preview_url#https://}"; fi;
+      echo "PHX_HOST=${PHX_HOST:-unset}";
+      export SECRET_KEY_BASE="${SECRET_KEY_BASE:-$(openssl rand -base64 48)}" &&
+      mix ecto.migrate &&
+      exec mix phx.server
+    port: 8080
+    needs: [db]

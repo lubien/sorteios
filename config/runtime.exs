@@ -63,6 +63,14 @@ if config_env() == :prod do
     ],
     secret_key_base: secret_key_base
 
+  # Previews are served from hosts other than PHX_HOST, so LiveView's
+  # websocket origin check can take a comma-separated list of origins,
+  # e.g. "//*.sprites.app".
+  if check_origin = System.get_env("PHX_CHECK_ORIGIN") do
+    config :sorteios, SorteiosWeb.Endpoint,
+      check_origin: String.split(check_origin, ",", trim: true)
+  end
+
   app_name =
     System.get_env("FLY_APP_NAME") ||
       raise "FLY_APP_NAME not available"
