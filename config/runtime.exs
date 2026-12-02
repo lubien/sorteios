@@ -63,6 +63,12 @@ if config_env() == :prod do
     ],
     secret_key_base: secret_key_base
 
+  # Previews are served from hosts other than PHX_HOST, so LiveView's
+  # websocket origin check can follow the request host instead.
+  if System.get_env("PHX_CHECK_ORIGIN") == "conn" do
+    config :sorteios, SorteiosWeb.Endpoint, check_origin: :conn
+  end
+
   app_name =
     System.get_env("FLY_APP_NAME") ||
       raise "FLY_APP_NAME not available"

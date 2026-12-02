@@ -1,0 +1,14 @@
+setup-command: mise install -y && mix local.hex --force && mix local.rebar --force
+build-command: mix deps.get --only prod && mix compile && mix assets.deploy
+env:
+  MIX_ENV: prod
+  FLY_APP_NAME: sorteios-preview
+  PHX_CHECK_ORIGIN: conn
+health-path: /
+services:
+  db:
+    preset: postgres
+  web:
+    start: export SECRET_KEY_BASE="${SECRET_KEY_BASE:-$(openssl rand -base64 48)}" && mix ecto.migrate && exec mix phx.server
+    port: 8080
+    needs: [db]
