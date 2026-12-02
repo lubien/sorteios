@@ -64,9 +64,11 @@ if config_env() == :prod do
     secret_key_base: secret_key_base
 
   # Previews are served from hosts other than PHX_HOST, so LiveView's
-  # websocket origin check can follow the request host instead.
-  if System.get_env("PHX_CHECK_ORIGIN") == "conn" do
-    config :sorteios, SorteiosWeb.Endpoint, check_origin: :conn
+  # websocket origin check can take a comma-separated list of origins,
+  # e.g. "//*.sprites.app".
+  if check_origin = System.get_env("PHX_CHECK_ORIGIN") do
+    config :sorteios, SorteiosWeb.Endpoint,
+      check_origin: String.split(check_origin, ",", trim: true)
   end
 
   app_name =

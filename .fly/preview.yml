@@ -3,7 +3,7 @@ build-command: mix deps.get --only prod && mix compile && mix assets.deploy
 env:
   MIX_ENV: prod
   FLY_APP_NAME: sorteios-preview
-  PHX_CHECK_ORIGIN: conn
+  PHX_CHECK_ORIGIN: "//*.sprites.app"
 health-path: /
 services:
   db:
