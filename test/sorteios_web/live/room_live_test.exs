@@ -59,6 +59,74 @@ defmodule SorteiosWeb.RoomLiveTest do
       {:ok, lv, _html} = live(conn, Routes.room_show_path(conn, :show, room))
       assert render(lv) =~ "Admin User"
     end
+
+    test "participants cannot change prizes", %{conn: conn, room: room} do
+      prize = prize_fixture(room)
+      conn = conn_as_user(conn)
+      {:ok, lv, _html} = live(conn, Routes.room_show_path(conn, :show, room))
+
+      for {event, params} <- [
+            {"quick_add_prize", %{}},
+            {"create_prize", %{"prize" => %{"name" => "Cup", "quantity" => "1"}}},
+            {"clone_prize", %{"prize-id" => prize.id}},
+            {"start_edit_prize", %{"prize-id" => prize.id}},
+            {"save_prize_name", %{"prize-id" => prize.id, "value" => "Cup"}},
+            {"cancel_edit_prize", %{}},
+            {"remove_prize", %{"prize-name" => prize.name}}
+          ] do
+        assert render_click(lv, event, params) =~ "Access denied"
+        assert Rooms.list_prizes(room.id) == [prize]
+      end
+    end
+
+    test "admin rights apply only to the current room", %{conn: conn, room: room} do
+      conn = conn_as_admin(conn, room_fixture())
+      {:ok, lv, _html} = live(conn, Routes.room_show_path(conn, :show, room))
+
+      assert render_click(lv, "quick_add_prize") =~ "Access denied"
+      assert Rooms.list_prizes(room.id) == []
+    end
+
+    test "missing or non-boolean admin status denies access" do
+      for assigns <- [%{}, %{admin?: nil}, %{admin?: "true"}] do
+        socket = %Phoenix.LiveView.Socket{
+          assigns: Map.merge(%{__changed__: %{}, flash: %{}}, assigns)
+        }
+
+        assert {:noreply, result} =
+                 SorteiosWeb.RoomLive.Show.handle_event("cancel_edit_prize", %{}, socket)
+
+        assert Phoenix.Flash.get(result.assigns.flash, :error) == "Access denied"
+        refute Map.has_key?(result.assigns, :editing_prize_id)
+      end
+    end
+
+    test "participants can follow a draw while only the room admin can manage it", %{
+      conn: conn,
+      room: room
+    } do
+      prize = prize_fixture(room)
+      path = Routes.room_show_path(conn, :show, room)
+      {:ok, user, _html} = live(conn_as_user(conn), path)
+      {:ok, admin, _html} = live(conn_as_admin(conn, room), path)
+
+      admin |> element("button[phx-click='draw_prize']") |> render_click()
+      send(admin.pid, {:run_search, prize.id})
+      assert has_element?(admin, "button[phx-click='confirm_prize_winner']")
+      reserved = Rooms.get_active_reservation(room.id)
+      assert reserved.reserved_winner_email == "user@example.com"
+
+      for event <- ["draw_prize", "confirm_prize_winner", "cancel_draw"] do
+        html = render_click(user, event, %{"prize-id" => prize.id})
+        assert html =~ "Access denied"
+        assert html =~ "Waiting for the admin"
+        assert Rooms.get_prize!(prize.id) == reserved
+      end
+
+      admin |> element("button[phx-click='confirm_prize_winner']") |> render_click()
+      assert Rooms.get_prize!(prize.id).winner_email == "user@example.com"
+      refute render(user) =~ "Waiting for the admin"
+    end
   end
 
   # ---------------------------------------------------------------------------
