@@ -68,15 +68,23 @@ defmodule SorteiosWeb.RoomLive.Show do
   end
 
   @impl true
-  def handle_event("start_edit_prize", %{"prize-id" => id}, socket) do
+  def handle_event(event, params, %{assigns: %{admin?: true}} = socket) do
+    handle_admin_event(event, params, socket)
+  end
+
+  def handle_event(_event, _params, socket) do
+    {:noreply, put_flash(socket, :error, gettext("Access denied"))}
+  end
+
+  defp handle_admin_event("start_edit_prize", %{"prize-id" => id}, socket) do
     {:noreply, assign(socket, :editing_prize_id, id)}
   end
 
-  def handle_event("cancel_edit_prize", _params, socket) do
+  defp handle_admin_event("cancel_edit_prize", _params, socket) do
     {:noreply, assign(socket, :editing_prize_id, nil)}
   end
 
-  def handle_event("save_prize_name", %{"value" => name, "prize-id" => id}, socket) do
+  defp handle_admin_event("save_prize_name", %{"value" => name, "prize-id" => id}, socket) do
     prize = Rooms.get_prize!(id)
     name = String.trim(name)
 
@@ -98,8 +106,7 @@ defmodule SorteiosWeb.RoomLive.Show do
     end
   end
 
-  @impl true
-  def handle_event("quick_add_prize", _params, socket) do
+  defp handle_admin_event("quick_add_prize", _params, socket) do
     count = length(socket.assigns.prizes) + 1
     name = "#{ordinal(count)} Prize"
     prize_params = %{"name" => name, "room_id" => socket.assigns.id}
@@ -118,8 +125,7 @@ defmodule SorteiosWeb.RoomLive.Show do
     end
   end
 
-  @impl true
-  def handle_event("create_prize", %{"prize" => prize_params}, socket) do
+  defp handle_admin_event("create_prize", %{"prize" => prize_params}, socket) do
     prize_params = Map.put(prize_params, "room_id", socket.assigns.id)
 
     quantity = String.to_integer(prize_params["quantity"])
@@ -149,7 +155,7 @@ defmodule SorteiosWeb.RoomLive.Show do
     end
   end
 
-  def handle_event("clone_prize", %{"prize-id" => prize_id}, socket) do
+  defp handle_admin_event("clone_prize", %{"prize-id" => prize_id}, socket) do
     prize = Rooms.get_prize!(prize_id)
     prize_params = %{"name" => prize.name, "room_id" => socket.assigns.id}
 
@@ -167,7 +173,7 @@ defmodule SorteiosWeb.RoomLive.Show do
     end
   end
 
-  def handle_event("remove_prize", %{"prize-name" => prize_name}, socket) do
+  defp handle_admin_event("remove_prize", %{"prize-name" => prize_name}, socket) do
     prize =
       socket.assigns.available_prizes
       |> Enum.filter(&(&1.name == prize_name))
@@ -187,7 +193,7 @@ defmodule SorteiosWeb.RoomLive.Show do
     end
   end
 
-  def handle_event("draw_prize", %{"prize-id" => prize_id}, socket) do
+  defp handle_admin_event("draw_prize", %{"prize-id" => prize_id}, socket) do
     Rooms.clear_prize_winner_reservation(
       socket.assigns.drawing_prize_id,
       socket.assigns.reservation_token
@@ -211,7 +217,7 @@ defmodule SorteiosWeb.RoomLive.Show do
      )}
   end
 
-  def handle_event("confirm_prize_winner", %{"prize-id" => prize_id}, socket) do
+  defp handle_admin_event("confirm_prize_winner", %{"prize-id" => prize_id}, socket) do
     if active_draw?(socket, prize_id, socket.assigns.reservation_token) &&
          socket.assigns.random_person do
       {:noreply, award_prize(socket, prize_id, socket.assigns.reservation_token)}
@@ -220,7 +226,7 @@ defmodule SorteiosWeb.RoomLive.Show do
     end
   end
 
-  def handle_event("cancel_draw", _params, socket) do
+  defp handle_admin_event("cancel_draw", _params, socket) do
     Rooms.clear_prize_winner_reservation(
       socket.assigns.drawing_prize_id,
       socket.assigns.reservation_token
